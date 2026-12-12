@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Snap Booth — เช็คคิว &amp; รับรูป</title>
+<meta name="description" content="รับบัตรคิว เช็คคิว และดาวน์โหลดรูปจากตู้ถ่ายรูป Snap Booth">
+<meta name="theme-color" content="#0c0b10">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0c0b10;--bg2:#17151f;--panel:rgba(255,255,255,.05);--panel-b:rgba(255,255,255,.09);--text:#f4f2f8;--muted:#a19cb0;--dim:#6d687c;
+  --accent:#ff5c7c;--accent2:#ffb347;--ok:#3ddc97;--warn:#ffcc4d;--info:#6aa8ff;--grad:linear-gradient(135deg,var(--accent),var(--accent2));
+  --font:"IBM Plex Sans Thai",system-ui,sans-serif;--head:"Kanit","IBM Plex Sans Thai",sans-serif;--ease:cubic-bezier(.2,.8,.2,1)}
+*{box-sizing:border-box}
+body{margin:0;font-family:var(--font);background:var(--bg);color:var(--text);line-height:1.55;-webkit-font-smoothing:antialiased;min-height:100vh;
+  background-image:radial-gradient(90vw 70vw at 100% -10%,rgba(255,92,124,.2),transparent 60%),radial-gradient(80vw 60vw at -10% 110%,rgba(255,179,71,.12),transparent 60%);background-attachment:fixed}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--accent2);outline-offset:2px;border-radius:8px}
+h1,h2{font-family:var(--head);margin:0;line-height:1.2;font-weight:600}
+.wrap{max-width:520px;margin:0 auto;padding:16px 16px calc(32px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;gap:10px;padding:6px 0 18px}
+.logo{width:38px;height:38px;border-radius:12px;background:var(--grad);display:grid;place-items:center;box-shadow:0 6px 20px rgba(255,92,124,.35)}
+header h1{font-size:1.3rem}
+header small{display:block;color:var(--dim);font-size:.8rem;font-family:var(--font);font-weight:400}
+.card{background:var(--panel);border:1px solid var(--panel-b);border-radius:22px;padding:18px;margin-bottom:14px;animation:in .4s var(--ease) both}
+@keyframes in{from{opacity:0;transform:translateY(8px)}}
+.label{font-size:.75rem;text-transform:uppercase;letter-spacing:.08em;color:var(--dim);font-weight:600;margin:0 0 8px}
+.big{font-family:var(--head);font-weight:700;line-height:1;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.now{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.now .big{font-size:3.2rem}
+.mini{display:flex;gap:8px}
+.mini div{background:rgba(0,0,0,.25);border-radius:14px;padding:8px 12px;text-align:center;min-width:72px}
+.mini b{display:block;font-family:var(--head);font-size:1.3rem}
+.mini small{color:var(--muted);font-size:.75rem}
+.btn{border:1px solid var(--panel-b);background:rgba(255,255,255,.07);padding:12px 18px;border-radius:999px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;transition:transform .15s var(--ease)}
+.btn:active{transform:scale(.97)}
+.btn:disabled{opacity:.5}
+.btn-primary{background:var(--grad);border:0;color:#fff;box-shadow:0 8px 24px rgba(255,92,124,.3)}
+.btn-sm{min-height:36px;padding:6px 14px;font-size:.85rem}
+.btn-ghost{background:none;border-color:transparent;color:var(--muted)}
+.input{width:100%;background:rgba(0,0,0,.28);border:1px solid var(--panel-b);border-radius:14px;padding:12px 14px;min-height:48px}
+.input:focus{border-color:var(--accent);outline:none}
+.input::placeholder{color:var(--dim)}
+.row{display:flex;gap:8px}
+.row .input{flex:1;min-width:0}
+.ticket{position:relative;overflow:hidden}
+.ticket.mine{border-color:rgba(255,92,124,.35);background:linear-gradient(160deg,rgba(255,92,124,.14),rgba(255,179,71,.05))}
+.t-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.t-head .big{font-size:2.8rem}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;font-size:.82rem;font-weight:600;white-space:nowrap}
+.badge::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.b-waiting{color:var(--info);background:rgba(106,168,255,.13)}
+.b-shooting{color:var(--warn);background:rgba(255,204,77,.13)}
+.b-shooting::before{animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.2}}
+.b-done{color:var(--ok);background:rgba(61,220,151,.13)}
+.b-gone{color:var(--dim);background:rgba(255,255,255,.06)}
+.t-msg{margin:10px 0 0;color:var(--muted)}
+.t-msg b{color:var(--text)}
+.bar{height:8px;border-radius:99px;background:rgba(255,255,255,.08);margin-top:12px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--grad);border-radius:99px;transition:width .6s var(--ease)}
+.photo{margin-top:14px;border-radius:14px;overflow:hidden;background:rgba(0,0,0,.3);display:grid;place-items:center;min-height:120px}
+.photo img{max-width:100%;max-height:70vh;display:block}
+.acts{display:flex;gap:8px;margin-top:12px}
+.acts .btn{flex:1}
+.res{margin-top:12px}
+.note{color:var(--muted);font-size:.9rem;margin:8px 0 0}
+.spin{width:28px;height:28px;border:3px solid rgba(255,255,255,.15);border-top-color:var(--accent);border-radius:50%;animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#fff;color:#111;padding:10px 18px;border-radius:999px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.4);animation:toast 2.6s var(--ease) forwards;z-index:9}
+@keyframes toast{0%{opacity:0;transform:translate(-50%,10px)}10%,85%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}
+.foot{text-align:center;color:var(--dim);font-size:.8rem;margin-top:20px}
+.foot a{color:var(--muted)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span class="logo" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span>
+    <h1>Snap Booth<small>เช็คคิว · รับรูป</small></h1>
+  </header>
+
+  <main>
+    <section class="card" aria-labelledby="hNow">
+      <p class="label" id="hNow">กำลังถ่ายตอนนี้</p>
+      <div class="now">
+        <div class="big" id="nowNo" aria-live="polite">—</div>
+        <div class="mini"><div><b id="nWait">–</b><small>รอคิว</small></div><div><b id="nEta">–</b><small>นาที</small></div></div>
+      </div>
+    </section>
+
+    <div id="mine" aria-live="polite"></div>
+
+    <section class="card" id="takeCard" hidden aria-labelledby="hTake">
+      <h2 id="hTake" style="font-size:1.15rem;margin-bottom:10px">🎟️ รับบัตรคิว</h2>
+      <form class="row" id="takeForm" novalidate>
+        <label for="tName" style="position:absolute;left:-9999px">ชื่อ</label>
+        <input class="input" id="tName" maxlength="30" placeholder="ชื่อ หรือชื่อกลุ่ม" autocomplete="nickname">
+        <button class="btn btn-primary" type="submit">รับคิว</button>
+      </form>
+    </section>
+    <p class="note" id="takeOff" hidden style="text-align:center;margin:0 0 14px">รับบัตรคิวได้ที่ตู้ถ่ายรูป แล้วสแกน QR บนบัตรเพื่อติดตามคิว</p>
+
+    <section class="card" aria-labelledby="hLook">
+      <h2 id="hLook" style="font-size:1.15rem;margin-bottom:10px">🔍 เช็คสถานะคิว</h2>
+      <form class="row" id="lookForm" novalidate>
+        <label for="lNo" style="position:absolute;left:-9999px">หมายเลขคิว</label>
+        <input class="input" id="lNo" placeholder="เลขคิว เช่น 7 หรือ A007" inputmode="numeric">
+        <button class="btn" type="submit">ตรวจ</button>
+      </form>
+      <div class="res" id="lookRes" aria-live="polite"></div>
+    </section>
+  </main>
+  <p class="foot" id="conn">กำลังเชื่อมต่อ…</p>
+</div>
+
+<script type="module">
+import * as F from './js/fb.js';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtTime = t => t ? new Date(t).toLocaleTimeString('th-TH', {hour:'2-digit', minute:'2-digit'}) : '';
+const toast = m => { const e = document.createElement('div'); e.className = 'toast'; e.textContent = m; document.body.appendChild(e); setTimeout(() => e.remove(), 2700); };
+
+// ---- my tickets (kept on this phone) ----
+const MKEY = 'pb.mine';
+let mine = JSON.parse(localStorage.getItem(MKEY) || '[]');
+const saveMine = () => localStorage.setItem(MKEY, JSON.stringify(mine.slice(-20)));
+const url = new URL(location.href), pk = url.searchParams.get('k'), pn = +url.searchParams.get('n') || null;
+if (pk && /^[a-z0-9]{6,20}$/.test(pk)) {
+  if (!mine.some(m => m.k === pk)) { mine.push({k:pk, n:pn, added:Date.now()}); saveMine(); }
+  history.replaceState(null, '', location.pathname);
+}
+
+let items = {}, settings = {}, pics = {};
+const list = () => Object.values(items).sort((a, b) => a.ord - b.ord);
+const waiting = () => list().filter(i => i.status === 'waiting');
+const current = () => list().find(i => i.status === 'shooting');
+function avgMins(){
+  const ds = list().filter(i => i.status === 'done' && i.startedAt && i.doneAt).slice(-8);
+  return ds.length ? Math.max(1, ds.reduce((s, i) => s + (i.doneAt - i.startedAt), 0) / ds.length / 60000 + .5) : 3;
+}
+const ahead = it => waiting().indexOf(it) + (current() ? 1 : 0);
+
+function statusHtml(it){
+  if (it.status === 'shooting') return {badge:'<span class="badge b-shooting">ถึงคิวแล้ว</span>', msg:'<b>ถึงคิวคุณแล้ว!</b> เชิญที่ตู้ถ่ายรูปได้เลย 📸', pct:100};
+  if (it.status === 'done') return {badge:'<span class="badge b-done">เสร็จแล้ว</span>', msg:`ถ่ายเสร็จเมื่อ ${fmtTime(it.doneAt)}`, pct:100};
+  const a = ahead(it), w = waiting().length + (current() ? 1 : 0);
+  return {badge:'<span class="badge b-waiting">รอคิว</span>',
+    msg: a === 0 ? '<b>คิวถัดไปคือคุณ</b> เตรียมตัวได้เลย!' : `ก่อนหน้าคุณอีก <b>${a}</b> คิว · ประมาณ <b>${Math.round(a * avgMins())}</b> นาที`,
+    pct: Math.round(100 * (1 - a / Math.max(w, 1)))};
+}
+
+function loadPic(k){
+  if (pics[k] !== undefined) return;
+  pics[k] = null;
+  F.onValue(F.R('pics/' + k), s => { pics[k] = s.val() || false; renderMine(); }, () => { pics[k] = false; renderMine(); });
+}
+
+let prevStatus = {};
+function renderMine(){
+  const box = $('#mine');
+  box.innerHTML = mine.slice().reverse().map(m => {
+    const it = m.n ? items[m.n] : null;
+    const valid = !!it && (m.c ? it.createdAt === m.c : it.createdAt <= (m.added || 0));
+    const p = pics[m.k];
+    if (valid && it.status === 'done' || !valid) loadPic(m.k);
+    const no = m.n ? F.qNo(m.n) : (p && p.no) || 'รูปของฉัน';
+    let body = '', badge = '';
+    if (valid) {
+      const s = statusHtml(it); badge = s.badge;
+      body = `<p class="t-msg">${s.msg}</p>` + (it.status !== 'done' ? `<div class="bar"><i style="width:${s.pct}%"></i></div>` : '');
+      if (prevStatus[m.k] && prevStatus[m.k] !== it.status && it.status === 'shooting') { navigator.vibrate?.([200, 100, 200]); toast(`ถึงคิว ${no} แล้ว!`); }
+      prevStatus[m.k] = it.status;
+    } else if (p) badge = '<span class="badge b-done">เสร็จแล้ว</span>';
+    else if (p === false) { badge = '<span class="badge b-gone">ไม่พบ</span>'; body = '<p class="t-msg">บัตรคิวนี้หมดอายุ หรือรูปถูกลบไปแล้ว</p>'; }
+    if (p && p.img) body += `<div class="photo"><img src="${p.img}" alt="รูปจากตู้ถ่ายรูป คิว ${esc(p.no)}"></div>
+      <div class="acts"><button class="btn btn-primary" data-dl="${m.k}">⬇️ บันทึกรูป</button>${navigator.canShare ? `<button class="btn" data-sh="${m.k}">📤 แชร์</button>` : ''}</div>`;
+    else if ((valid && it.status === 'done') || p === null) body += '<div class="photo"><div class="spin" role="status" aria-label="กำลังโหลดรูป"></div></div>';
+    return `<section class="card ticket mine"><p class="label">บัตรคิวของฉัน${valid && it.name ? ' · ' + esc(it.name) : ''}</p>
+      <div class="t-head"><div class="big">${esc(no)}</div>${badge}</div>${body}
+      ${!valid && p === false ? `<button class="btn btn-sm btn-ghost" data-rm="${m.k}" style="margin-top:8px">ลบออก</button>` : ''}</section>`;
+  }).join('');
+}
+async function picBlob(k){ return (await fetch(pics[k].img)).blob(); }
+$('#mine').addEventListener('click', async e => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.dl) {
+    const k = t.dataset.dl, b = await picBlob(k), f = new File([b], `snapbooth-${pics[k].no}.jpg`, {type:'image/jpeg'});
+    // iOS saves to Photos via the share sheet; elsewhere download the file
+    if (/iP(hone|ad|od)/.test(navigator.userAgent) && navigator.canShare?.({files:[f]})) { try { await navigator.share({files:[f]}); } catch {} return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = f.name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+  } else if (t.dataset.sh) {
+    const k = t.dataset.sh, f = new File([await picBlob(k)], `snapbooth-${pics[k].no}.jpg`, {type:'image/jpeg'});
+    try { if (navigator.canShare({files:[f]})) await navigator.share({files:[f], title:'Snap Booth'}); } catch {}
+  } else if (t.dataset.rm) { mine = mine.filter(m => m.k !== t.dataset.rm); saveMine(); renderMine(); }
+});
+
+function renderAll(){
+  const cur = current(), w = waiting().length;
+  $('#nowNo').textContent = cur ? F.qNo(cur.n) : 'ว่าง';
+  $('#nWait').textContent = w; $('#nEta').textContent = w ? '~' + Math.round(w * avgMins()) : '0';
+  const self = !!settings.selfTicket;
+  $('#takeCard').hidden = !self; $('#takeOff').hidden = self;
+  renderMine();
+  if ($('#lookRes').innerHTML) doLook(true);
+}
+
+function doLook(silent){
+  const v = $('#lNo').value.trim(); const n = parseInt(v.replace(/\D/g, ''), 10);
+  const it = n ? items[n] : null, res = $('#lookRes');
+  if (!it) { if (!silent) res.innerHTML = '<p class="note">❓ ไม่พบหมายเลขคิวนี้</p>'; return; }
+  const s = statusHtml(it);
+  res.innerHTML = `<div class="t-head"><b style="font-family:var(--head);font-size:1.6rem">${F.qNo(it.n)}</b>${s.badge}</div><p class="t-msg">${s.msg}</p>`;
+}
+$('#lookForm').onsubmit = e => { e.preventDefault(); doLook(); };
+
+$('#takeForm').onsubmit = async e => {
+  e.preventDefault();
+  const btn = e.submitter; btn.disabled = true; btn.textContent = 'กำลังรับคิว…';
+  try {
+    const t = await F.takeTicket($('#tName').value);
+    mine.push({k:t.k, n:t.n, c:t.createdAt, added:Date.now()}); saveMine();
+    $('#tName').value = ''; toast(`ได้คิว ${F.qNo(t.n)} แล้ว 🎉`); renderAll(); scrollTo({top:0, behavior:'smooth'});
+  } catch (err) { console.error(err); toast('รับคิวไม่สำเร็จ ลองใหม่อีกครั้ง'); }
+  finally { btn.disabled = false; btn.textContent = 'รับคิว'; }
+};
+
+try {
+  await F.anon();
+  F.onValue(F.R('q'), s => {
+    items = s.val() || {};
+    // remember createdAt for tickets that came from a QR, so a later queue reset can't show someone else's ticket
+    let ch = false; mine.forEach(m => { if (m.n && !m.c && items[m.n] && items[m.n].createdAt < (m.added || 0) + 1) { m.c = items[m.n].createdAt; ch = true; } });
+    if (ch) saveMine();
+    renderAll();
+  }, () => { $('#conn').textContent = 'เชื่อมต่อไม่สำเร็จ'; });
+  F.onValue(F.R('settings'), s => { settings = s.val() || {}; renderAll(); });
+  F.onValue(F.ref(F.db, '.info/connected'), s => { $('#conn').innerHTML = s.val() ? '🟢 อัปเดตอัตโนมัติ · <a href="./">สำหรับผู้ดูแลตู้</a>' : '🟠 กำลังเชื่อมต่อใหม่…'; });
+} catch (e) {
+  console.error(e); $('#conn').textContent = 'เชื่อมต่อไม่สำเร็จ — ตรวจอินเทอร์เน็ตแล้วรีเฟรช';
+}
+renderMine();
+</script>
+</body>
+</html>

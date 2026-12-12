@@ -5,31 +5,31 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Snap Booth — เช็คคิว &amp; รับรูป</title>
 <meta name="description" content="รับบัตรคิว เช็คคิว และดาวน์โหลดรูปจากตู้ถ่ายรูป Snap Booth">
-<meta name="theme-color" content="#0c0b10">
+<meta name="theme-color" content="#07120c">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#0c0b10;--bg2:#17151f;--panel:rgba(255,255,255,.05);--panel-b:rgba(255,255,255,.09);--text:#f4f2f8;--muted:#a19cb0;--dim:#6d687c;
-  --accent:#ff5c7c;--accent2:#ffb347;--ok:#3ddc97;--warn:#ffcc4d;--info:#6aa8ff;--grad:linear-gradient(135deg,var(--accent),var(--accent2));
+:root{--bg:#07120c;--bg2:#0e1d15;--panel:rgba(255,255,255,.05);--panel-b:rgba(255,255,255,.09);--text:#f4f2f8;--muted:#a19cb0;--dim:#6d687c;
+  --accent:#16a34a;--accent2:#4ade80;--ok:#3ddc97;--warn:#ffcc4d;--info:#6aa8ff;--grad:linear-gradient(135deg,#15803d,#16a34a 50%,#0d9488);--grad-text:linear-gradient(135deg,#4ade80,#2dd4bf);
   --font:"IBM Plex Sans Thai",system-ui,sans-serif;--head:"Kanit","IBM Plex Sans Thai",sans-serif;--ease:cubic-bezier(.2,.8,.2,1)}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;font-family:var(--font);background:var(--bg);color:var(--text);line-height:1.55;-webkit-font-smoothing:antialiased;min-height:100vh;
-  background-image:radial-gradient(90vw 70vw at 100% -10%,rgba(255,92,124,.2),transparent 60%),radial-gradient(80vw 60vw at -10% 110%,rgba(255,179,71,.12),transparent 60%);background-attachment:fixed}
+  background-image:radial-gradient(90vw 70vw at 100% -10%,rgba(34,197,94,.2),transparent 60%),radial-gradient(80vw 60vw at -10% 110%,rgba(45,212,191,.12),transparent 60%);background-attachment:fixed}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--accent2);outline-offset:2px;border-radius:8px}
 h1,h2{font-family:var(--head);margin:0;line-height:1.2;font-weight:600}
 .wrap{max-width:520px;margin:0 auto;padding:16px 16px calc(32px + env(safe-area-inset-bottom))}
 header{display:flex;align-items:center;gap:10px;padding:6px 0 18px}
-.logo{width:38px;height:38px;border-radius:12px;background:var(--grad);display:grid;place-items:center;box-shadow:0 6px 20px rgba(255,92,124,.35)}
+.logo{width:38px;height:38px;border-radius:12px;background:var(--grad);display:grid;place-items:center;box-shadow:0 6px 20px rgba(34,197,94,.35)}
 header h1{font-size:1.3rem}
 header small{display:block;color:var(--dim);font-size:.8rem;font-family:var(--font);font-weight:400}
 .card{background:var(--panel);border:1px solid var(--panel-b);border-radius:22px;padding:18px;margin-bottom:14px;animation:in .4s var(--ease) both}
 @keyframes in{from{opacity:0;transform:translateY(8px)}}
 .label{font-size:.75rem;text-transform:uppercase;letter-spacing:.08em;color:var(--dim);font-weight:600;margin:0 0 8px}
-.big{font-family:var(--head);font-weight:700;line-height:1;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.big{font-family:var(--head);font-weight:700;line-height:1;background:var(--grad-text);-webkit-background-clip:text;background-clip:text;color:transparent}
 .now{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .now .big{font-size:3.2rem}
 .mini{display:flex;gap:8px}
@@ -39,7 +39,7 @@ header small{display:block;color:var(--dim);font-size:.8rem;font-family:var(--fo
 .btn{border:1px solid var(--panel-b);background:rgba(255,255,255,.07);padding:12px 18px;border-radius:999px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;transition:transform .15s var(--ease)}
 .btn:active{transform:scale(.97)}
 .btn:disabled{opacity:.5}
-.btn-primary{background:var(--grad);border:0;color:#fff;box-shadow:0 8px 24px rgba(255,92,124,.3)}
+.btn-primary{background:var(--grad);border:0;color:#fff;box-shadow:0 8px 24px rgba(34,197,94,.3)}
 .btn-sm{min-height:36px;padding:6px 14px;font-size:.85rem}
 .btn-ghost{background:none;border-color:transparent;color:var(--muted)}
 .input{width:100%;background:rgba(0,0,0,.28);border:1px solid var(--panel-b);border-radius:14px;padding:12px 14px;min-height:48px}
@@ -48,7 +48,7 @@ header small{display:block;color:var(--dim);font-size:.8rem;font-family:var(--fo
 .row{display:flex;gap:8px}
 .row .input{flex:1;min-width:0}
 .ticket{position:relative;overflow:hidden}
-.ticket.mine{border-color:rgba(255,92,124,.35);background:linear-gradient(160deg,rgba(255,92,124,.14),rgba(255,179,71,.05))}
+.ticket.mine{border-color:rgba(34,197,94,.35);background:linear-gradient(160deg,rgba(34,197,94,.14),rgba(45,212,191,.05))}
 .t-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .t-head .big{font-size:2.8rem}
 .badge{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;font-size:.82rem;font-weight:600;white-space:nowrap}

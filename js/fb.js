@@ -1,4 +1,4 @@
-// Firebase connection for Snap Booth (shares the free "quizlive-wcw" project; all data lives under /booth)
+// Firebase connection for Snap Booth — its own free project "snapbooth-wcw" (not shared with any other site)
 const V = '10.12.2';
 const base = `https://www.gstatic.com/firebasejs/${V}/`;
 const [{ initializeApp }, A, D] = await Promise.all([
@@ -7,11 +7,11 @@ const [{ initializeApp }, A, D] = await Promise.all([
 
 export const OWNER = 'tanaphon@wangchan.ac.th';
 const app = initializeApp({
-  apiKey: 'AIzaSyAtzOh4utxj9-ry2PNWH7YrqMb_UjuaNOs',
-  authDomain: 'quizlive-wcw.firebaseapp.com',
-  projectId: 'quizlive-wcw',
-  appId: '1:898045012173:web:06a1ac1c42db1128d52184',
-  databaseURL: 'https://quizlive-wcw-default-rtdb.asia-southeast1.firebasedatabase.app',
+  apiKey: 'AIzaSyC80uQAj36Gh2rsKTvjuCLn_0CArrhYSdY',
+  authDomain: 'snapbooth-wcw.firebaseapp.com',
+  projectId: 'snapbooth-wcw',
+  appId: '1:486091173385:web:13267d118dc1629e4792d8',
+  databaseURL: 'https://snapbooth-wcw-default-rtdb.asia-southeast1.firebasedatabase.app',
 }, 'snapbooth');
 
 export const auth = A.getAuth(app);

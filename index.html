@@ -111,6 +111,10 @@ kbd{background:rgba(255,255,255,.1);border-radius:6px;padding:1px 7px;font-famil
 .sw.custom{border-radius:10px;width:44px;height:44px;background:#fff center/contain no-repeat;border-color:rgba(255,255,255,.3)}
 .sw-add{border-radius:10px;width:44px;height:44px;border:2px dashed rgba(255,255,255,.3);background:none;color:var(--muted);font-size:1.3rem;display:grid;place-items:center;padding:0}
 .sw-add:hover{border-color:var(--accent2);color:var(--text)}
+.logo-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.logo-prev{display:flex;gap:8px;align-items:center}
+.logo-prev img{height:44px;max-width:150px;object-fit:contain;border-radius:8px;padding:4px;background:repeating-conic-gradient(rgba(255,255,255,.14) 0 25%,transparent 0 50%) 0 0/12px 12px}
+.sw.pat{background-size:cover!important}
 .frame-tools{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px}
 .opt{border:1px solid var(--panel-b);background:rgba(0,0,0,.2);border-radius:var(--r-sm);padding:10px 6px;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:.82rem;color:var(--muted);transition:.2s}
 .opt:hover{color:var(--text);border-color:rgba(255,255,255,.2)}
@@ -311,13 +315,18 @@ body.is-display .display{display:grid}
             <span class="hint" id="frameInfo" style="text-align:left"></span>
             <button class="btn btn-sm btn-ghost btn-danger" id="frameDel">ลบกรอบนี้</button>
           </div>
+          <p class="label" style="margin-top:18px">ชื่องานบนกรอบ</p>
+          <input class="input" id="setTitle" maxlength="40" placeholder="เช่น งานกีฬาสี 2569" aria-label="ข้อความชื่องานบนกรอบ">
+          <div class="logo-row">
+            <button class="btn btn-sm btn-ghost" id="logoBtn" type="button">🖼️ ใช้ไฟล์รูปเป็นชื่องาน/โลโก้</button>
+            <span class="logo-prev" id="logoPrev" hidden><img id="logoThumb" alt="โลโก้ชื่องานที่นำเข้า"><button class="btn btn-sm btn-ghost btn-danger" id="logoDel" type="button">ลบรูป</button></span>
+          </div>
+          <input type="file" id="logoFile" accept="image/png,image/jpeg,image/webp" hidden>
+          <p class="hint" style="text-align:left;margin:10px 0 0">ถ้ามีรูปชื่องาน จะแสดงแทนข้อความ · ใช้ PNG พื้นโปร่งใสจะสวยที่สุด</p>
           <p class="hint" style="text-align:left;margin:10px 0 0">＋ นำเข้ากรอบ: ไฟล์ PNG ที่เว้นช่องใส่รูปเป็น<b>พื้นโปร่งใส</b> ระบบจะหาช่องและนับจำนวนภาพให้เอง (ทำใน Canva ได้)</p>
         </div>
         <details class="panel more">
           <summary>⚙️ ตั้งค่าเพิ่มเติม <span aria-hidden="true">▾</span></summary>
-          <label class="field">ข้อความบนกรอบ (ชื่องาน)
-            <input class="input" id="setTitle" maxlength="40" placeholder="เช่น งานกีฬาสี 2569">
-          </label>
           <label class="field">นับถอยหลัง
             <select class="input" id="setTimer"><option value="3">3 วินาที</option><option value="5">5 วินาที</option><option value="10">10 วินาที</option></select>
           </label>
@@ -524,7 +533,65 @@ const FRAMES = {
   mint:{bg:'#cdeee0', fg:'#1d4d3b', label:'มิ้นต์'},
   forest:{bg:['#15803d','#0d9488'], fg:'#ffffff', label:'เขียวป่า'},
   sunset:{bg:['#ff5c7c','#ffb347'], fg:'#ffffff', label:'ซันเซ็ต'},
+  aurora:{bg:['#052e16','#134e4a'], fg:'#ffffff', label:'ออโรร่าเขียว', pat:'aurora', c:['#22c55e','#2dd4bf','#a3e635']},
+  leafdots:{bg:'#dcfce7', fg:'#14532d', label:'จุดเขียว', pat:'dots', c:['#86efac']},
+  gingham:{bg:'#ffffff', fg:'#14532d', label:'ตารางเขียว', pat:'gingham', c:['rgba(22,163,74,.16)']},
+  confetti:{bg:'#fffaf2', fg:'#1a1a1a', label:'คอนเฟตติ', pat:'confetti', c:['#16a34a','#f59e0b','#ec4899','#3b82f6','#a855f7']},
+  night:{bg:['#0f172a','#1e3a5f'], fg:'#ffffff', label:'ดาวคืนฟ้า', pat:'stars', c:['#fde68a','#ffffff']},
+  blush:{bg:['#fce7f3','#fbcfe8'], fg:'#831843', label:'ชมพูหัวใจ', pat:'hearts', c:['rgba(236,72,153,.28)']},
 };
+// paints a frame's background (solid / gradient + optional pattern) — used for the photo and the swatch preview
+function rng(seed){ return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function paintBg(x, W, H, Fr){
+  if (Array.isArray(Fr.bg)) { const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, Fr.bg[0]); g.addColorStop(1, Fr.bg[1]); x.fillStyle = g; }
+  else x.fillStyle = Fr.bg;
+  x.fillRect(0, 0, W, H);
+  if (!Fr.pat) return;
+  const u = Math.max(W, H) / 100, R = rng(7), c = Fr.c || ['#fff'];
+  x.save();
+  if (Fr.pat === 'aurora') {
+    for (let i = 0; i < 7; i++) {
+      const cx = R() * W, cy = R() * H, r = (18 + R() * 30) * u, g = x.createRadialGradient(cx, cy, 0, cx, cy, r);
+      g.addColorStop(0, c[i % c.length] + '88'); g.addColorStop(1, c[i % c.length] + '00'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+    }
+  } else if (Fr.pat === 'dots') {
+    const s = 5 * u; x.fillStyle = c[0];
+    for (let yy = 0, row = 0; yy < H + s; yy += s, row++) for (let xx = row % 2 ? s / 2 : 0; xx < W + s; xx += s) { x.beginPath(); x.arc(xx, yy, s * .2, 0, 7); x.fill(); }
+  } else if (Fr.pat === 'gingham') {
+    const s = 6 * u; x.fillStyle = c[0];
+    for (let xx = 0; xx < W; xx += s * 2) x.fillRect(xx, 0, s, H);
+    for (let yy = 0; yy < H; yy += s * 2) x.fillRect(0, yy, W, s);
+  } else if (Fr.pat === 'confetti') {
+    const n = Math.round(W * H / (u * u) / 9);
+    for (let i = 0; i < n; i++) {
+      x.fillStyle = c[i % c.length]; x.globalAlpha = .55 + R() * .4;
+      x.save(); x.translate(R() * W, R() * H); x.rotate(R() * 6.3);
+      if (R() < .5) x.fillRect(-u * .9, -u * .35, u * 1.8, u * .7); else { x.beginPath(); x.arc(0, 0, u * .55, 0, 7); x.fill(); }
+      x.restore();
+    }
+  } else if (Fr.pat === 'stars') {
+    const n = Math.round(W * H / (u * u) / 6);
+    for (let i = 0; i < n; i++) {
+      const sx = R() * W, sy = R() * H, r = (R() < .85 ? .25 + R() * .35 : .9 + R() * .8) * u;
+      x.fillStyle = c[i % c.length]; x.globalAlpha = .4 + R() * .6;
+      x.beginPath(); for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, rr = k % 2 ? r * .35 : r; x.lineTo(sx + Math.cos(a) * rr, sy + Math.sin(a) * rr); } x.fill();
+    }
+  } else if (Fr.pat === 'hearts') {
+    const s = 9 * u; x.fillStyle = c[0];
+    for (let yy = s / 2, row = 0; yy < H + s; yy += s, row++) for (let xx = row % 2 ? s : s / 2; xx < W + s; xx += s) {
+      const r = s * .17; x.beginPath(); x.moveTo(xx, yy + r * 1.6);
+      x.bezierCurveTo(xx - r * 2.2, yy + r * .2, xx - r * 1.1, yy - r * 1.5, xx, yy - r * .4);
+      x.bezierCurveTo(xx + r * 1.1, yy - r * 1.5, xx + r * 2.2, yy + r * .2, xx, yy + r * 1.6); x.fill();
+    }
+  }
+  x.restore();
+}
+const swatchCache = {};
+function swatchBg(k, Fr){
+  if (!Fr.pat) return Array.isArray(Fr.bg) ? `linear-gradient(135deg,${Fr.bg[0]},${Fr.bg[1]})` : Fr.bg;
+  if (!swatchCache[k]) { const c = document.createElement('canvas'); c.width = c.height = 120; paintBg(c.getContext('2d'), 120, 120, Fr); swatchCache[k] = `url(${c.toDataURL()})`; }
+  return swatchCache[k];
+}
 const S = Object.assign({layout:'strip', filter:'none', frame:'white', title:'Snap Booth', timer:3, mirror:true, sound:true, cam:'', print2:true, autoPrint:false},
   JSON.parse(localStorage.getItem('pb.settings') || '{}'));
 const saveS = () => localStorage.setItem('pb.settings', JSON.stringify(S));
@@ -674,11 +741,39 @@ const LDB = {
 };
 const loadImg = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
 async function loadFrames(){
-  try { customFrames = await Promise.all((await LDB.all()).sort((a, b) => a.at - b.at).map(async f => ({...f, img:await loadImg(f.src)}))); }
+  try {
+    const all = await LDB.all(), lg = all.find(f => f.kind === 'logo');
+    if (lg) { logo = {src:lg.src, img:await loadImg(lg.src)}; showLogo(); }
+    customFrames = await Promise.all(all.filter(f => f.kind !== 'logo').sort((a, b) => a.at - b.at).map(async f => ({...f, img:await loadImg(f.src)})));
+  }
   catch (e) { console.warn(e); customFrames = []; }
   if (S.frame.startsWith('c:') && !customFrames.some(f => 'c:' + f.id === S.frame)) { S.frame = 'white'; saveS(); }
   renderOptions();
 }
+/* ---- event name as an image (logo), shown instead of the text title ---- */
+let logo = null;
+function showLogo(){
+  $('#logoPrev').hidden = !logo; if (logo) $('#logoThumb').src = logo.src;
+  $('#logoBtn').textContent = logo ? '🖼️ เปลี่ยนรูป' : '🖼️ ใช้ไฟล์รูปเป็นชื่องาน/โลโก้';
+  $('#setTitle').disabled = !!logo; $('#setTitle').style.opacity = logo ? .45 : 1;
+}
+$('#logoBtn').onclick = () => $('#logoFile').click();
+$('#logoFile').onchange = async e => {
+  const file = e.target.files[0]; e.target.value = '';
+  if (!file) return;
+  if (!/^image\/(png|jpeg|webp)$/.test(file.type)) { toast('ใช้ไฟล์ PNG, JPG หรือ WEBP'); return; }
+  if (file.size > 10e6) { toast('ไฟล์ใหญ่เกินไป (ไม่เกิน 10 MB)'); return; }
+  try {
+    const raw = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
+    const im = await loadImg(raw), k = Math.min(1, 1400 / Math.max(im.naturalWidth, im.naturalHeight));
+    const c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
+    c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+    const src = c.toDataURL('image/png');
+    await LDB.put({id:'logo', kind:'logo', src, at:Date.now()});
+    logo = {src, img:await loadImg(src)}; showLogo(); toast('ใส่รูปชื่องานแล้ว ✨');
+  } catch (err) { console.error(err); toast('นำเข้ารูปไม่สำเร็จ'); }
+};
+$('#logoDel').onclick = async () => { await LDB.del('logo'); logo = null; showLogo(); toast('ลบรูปชื่องานแล้ว · กลับไปใช้ข้อความ'); };
 const curCustom = () => S.frame.startsWith('c:') ? customFrames.find(f => 'c:' + f.id === S.frame) : null;
 // find transparent regions = photo slots, ordered top→bottom, left→right
 function findHoles(img){
@@ -738,7 +833,7 @@ function renderOptions(){
   $('#filterOpts').innerHTML = Object.entries(FILTERS).map(([k, f]) =>
     `<button class="chip" data-k="${k}" aria-pressed="${S.filter === k}">${f.label}</button>`).join('');
   $('#frameOpts').innerHTML = Object.entries(FRAMES).map(([k, f]) =>
-    `<button class="sw" data-k="${k}" aria-pressed="${S.frame === k}" aria-label="กรอบสี${f.label}" title="${f.label}" style="background:${Array.isArray(f.bg) ? `linear-gradient(135deg,${f.bg[0]},${f.bg[1]})` : f.bg}"></button>`).join('')
+    `<button class="sw${f.pat ? ' pat' : ''}" data-k="${k}" aria-pressed="${S.frame === k}" aria-label="กรอบสี${f.label}" title="${f.label}" style="background:${swatchBg(k, f)}"></button>`).join('')
     + customFrames.map(f => `<button class="sw custom" data-k="c:${f.id}" aria-pressed="${S.frame === 'c:' + f.id}" aria-label="กรอบ ${esc(f.name)}" title="${esc(f.name)} (${f.holes.length} ภาพ)" style="background-image:url('${f.src}')"></button>`).join('')
     + `<button class="sw-add" data-add="1" aria-label="นำเข้ากรอบ PNG" title="นำเข้ากรอบ PNG">＋</button>`;
   applyPreview();
@@ -853,26 +948,29 @@ async function compose(frames, meta, P){
   const H = L.pad * 2 + L.rows * L.h + (L.rows - 1) * L.gap + footer;
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const x = c.getContext('2d');
-  if (Array.isArray(Fr.bg)) { const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, Fr.bg[0]); g.addColorStop(1, Fr.bg[1]); x.fillStyle = g; }
-  else x.fillStyle = Fr.bg;
-  x.fillRect(0, 0, W, H);
+  paintBg(x, W, H, Fr);
   frames.forEach((f, i) => {
     const col = i % L.cols, row = Math.floor(i / L.cols);
     const px = L.pad + col * (L.w + L.gap), py = L.pad + row * (L.h + L.gap);
+    x.save(); x.shadowColor = 'rgba(0,0,0,.22)'; x.shadowBlur = 24; x.shadowOffsetY = 8; x.fillStyle = '#fff';
+    x.beginPath(); x.roundRect ? x.roundRect(px, py, L.w, L.h, 18) : x.rect(px, py, L.w, L.h); x.fill(); x.restore();
     x.save(); x.beginPath();
     x.roundRect ? x.roundRect(px, py, L.w, L.h, 18) : x.rect(px, py, L.w, L.h);
     x.clip(); x.drawImage(f, px, py, L.w, L.h); x.restore();
   });
-  try { await Promise.all([document.fonts.load('600 60px Kanit'), document.fonts.load('400 30px "IBM Plex Sans Thai"')]); } catch {}
-  const fy = H - footer;
-  x.fillStyle = Fr.fg; x.textAlign = 'center'; x.textBaseline = 'middle';
-  const title = (S.title || 'Snap Booth').trim();
-  let size = 64; x.font = `600 ${size}px Kanit, sans-serif`;
-  while (x.measureText(title).width > W - L.pad * 2 && size > 28) { size -= 2; x.font = `600 ${size}px Kanit, sans-serif`; }
-  x.fillText(title, W / 2, fy + footer * .42);
-  x.globalAlpha = .7; x.font = `400 ${Math.round(size * .46)}px "IBM Plex Sans Thai", sans-serif`;
-  x.fillText(`${fmtDate(meta.time)} · ${fmtTime(meta.time)} · คิว ${meta.no}`, W / 2, fy + footer * .74);
-  x.globalAlpha = 1;
+  const fy = H - footer, cy = fy + footer * .5 - 6;
+  if (logo) {
+    const bw = W - L.pad * 2, bh = footer - 50, im = logo.img, s = Math.min(bw / im.naturalWidth, bh / im.naturalHeight);
+    const dw = im.naturalWidth * s, dh = im.naturalHeight * s;
+    x.drawImage(im, (W - dw) / 2, cy - dh / 2, dw, dh);
+  } else {
+    try { await document.fonts.load('600 60px Kanit'); } catch {}
+    x.fillStyle = Fr.fg; x.textAlign = 'center'; x.textBaseline = 'middle';
+    const title = (S.title || 'Snap Booth').trim();
+    let size = 72; x.font = `600 ${size}px Kanit, sans-serif`;
+    while (x.measureText(title).width > W - L.pad * 2 && size > 28) { size -= 2; x.font = `600 ${size}px Kanit, sans-serif`; }
+    x.fillText(title, W / 2, cy);
+  }
   return c;
 }
 const toBlob = (c, q = .92) => new Promise(r => c.toBlob(r, 'image/jpeg', q));

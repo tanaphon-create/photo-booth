@@ -237,8 +237,11 @@ body.is-display .display{display:grid}
     <span class="brand-logo" aria-hidden="true"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span>
     <h1 style="font-size:1.8rem">Snap Booth</h1>
     <p id="gateMsg" style="color:var(--muted);margin:0">กำลังเชื่อมต่อ…</p>
-    <button class="btn btn-primary" id="gateLogin" hidden>เข้าสู่ระบบด้วย Google</button>
-    <button class="btn btn-ghost" id="gateOut" hidden>ออกจากระบบ / ใช้บัญชีอื่น</button>
+    <form id="pinForm" class="row" hidden style="width:100%;max-width:320px;flex-wrap:nowrap">
+      <label class="sr-only" for="pinIn">รหัสผู้ดูแล</label>
+      <input class="input" id="pinIn" type="password" inputmode="numeric" autocomplete="current-password" placeholder="รหัสผู้ดูแล" style="text-align:center;font-size:1.2rem;letter-spacing:.2em">
+      <button class="btn btn-primary" type="submit">เข้า</button>
+    </form>
     <a class="btn" href="q.html">🎟️ ไปหน้าลูกค้า (รับคิว / เช็คคิว / ดูรูป)</a>
   </div>
 </div>
@@ -326,10 +329,9 @@ body.is-display .display{display:grid}
           <label class="switch">พิมพ์แถบ 2 ชุดต่อแผ่น (4×6") <input type="checkbox" id="setPrint2" checked></label>
           <label class="switch">พิมพ์อัตโนมัติหลังบันทึก <input type="checkbox" id="setAutoPrint"></label>
           <label class="switch">ให้ลูกค้ากดรับคิวเองจากมือถือ <input type="checkbox" id="setSelf"></label>
-          <div id="staffBox" hidden>
-            <p class="label" style="margin:14px 0 6px">ผู้ดูแลตู้ (บัญชี Google)</p>
-            <div class="staff-list" id="staffList"></div>
-            <form class="row" id="staffForm" style="flex-wrap:nowrap"><label class="sr-only" for="staffEmail">อีเมลผู้ดูแล</label><input class="input" id="staffEmail" type="email" placeholder="อีเมลผู้ช่วย" style="min-height:38px;padding:8px 10px"><button class="btn btn-sm" type="submit">เพิ่ม</button></form>
+          <div class="row" style="margin:6px 0 10px">
+            <a class="btn btn-sm" id="lnkSheet" target="_blank" rel="noopener" style="flex:1" hidden>📊 Google Sheet</a>
+            <a class="btn btn-sm" id="lnkDrive" target="_blank" rel="noopener" style="flex:1" hidden>📁 โฟลเดอร์ Drive</a>
           </div>
           <a class="btn btn-sm" href="#display" target="_blank" rel="noopener" style="width:100%;margin-bottom:8px">🖥️ เปิดจอแสดงคิว (หน้าต่างใหม่)</a>
           <button class="btn btn-sm" id="btnQrPage" style="width:100%">📱 QR หน้าเช็คคิวสำหรับลูกค้า</button>
@@ -474,7 +476,7 @@ body.is-display .display{display:grid}
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
 <script type="module">
-import * as F from './js/fb.js';
+import * as F from './js/api.js';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -493,7 +495,7 @@ function qr(el, text, size = 180){
   if (window.QRCode) new QRCode(el, {text, width:size, height:size, colorDark:'#111111', colorLight:'#ffffff', correctLevel:QRCode.CorrectLevel.M});
   else el.textContent = text;
 }
-const fail = e => { console.error(e); toast(e?.code === 'PERMISSION_DENIED' || /permission/i.test(e?.message) ? 'ไม่มีสิทธิ์ทำรายการนี้' : 'เชื่อมต่อไม่สำเร็จ ลองใหม่อีกครั้ง'); };
+const fail = e => { console.error(e); if (e?.auth) { lockOut(); return; } toast(e?.message && !/fetch|network/i.test(e.message) ? e.message : 'เชื่อมต่อไม่สำเร็จ ลองใหม่อีกครั้ง'); };
 
 /* ================= Settings (local, per booth device) ================= */
 const LAYOUTS = {
@@ -527,33 +529,34 @@ const S = Object.assign({layout:'strip', filter:'none', frame:'white', title:'Sn
   JSON.parse(localStorage.getItem('pb.settings') || '{}'));
 const saveS = () => localStorage.setItem('pb.settings', JSON.stringify(S));
 
-/* ================= Queue (Firebase: booth/q, booth/keys, booth/seq) ================= */
-let items = [], cloud = {selfTicket:false};
+/* ================= Queue (Apps Script → Google Sheet) ================= */
+let items = [], cloud = {selfTicket:false}, PIN = localStorage.getItem('pb.pin') || '', poller = null, lastOk = 0;
+// every staff call sends the PIN; every write returns the fresh queue state
+async function staff(a, extra = {}){
+  const st = await F.post({a, pin:PIN, ...extra});
+  if (st.items) applyState(st);
+  return st;
+}
+function applyState(st){
+  items = st.items || []; cloud = st.settings || {}; lastOk = Date.now();
+  $('#setSelf').checked = !!cloud.selfTicket;
+  renderQueueAll(); syncDot(true);
+}
+function syncDot(on){
+  $('#syncDot').style.background = on ? 'var(--ok)' : '#ff8a9f';
+  $('#syncDot').parentElement.title = on ? 'เชื่อมต่อแล้ว · อัปเดตทุก 3 วินาที' : 'ขาดการเชื่อมต่อ — กำลังลองใหม่';
+}
 const Q = {
   current(){ return items.find(i => i.status === 'shooting'); },
   waiting(){ return items.filter(i => i.status === 'waiting'); },
   done(){ return items.filter(i => i.status === 'done'); },
   find(n){ return items.find(i => i.n === +n); },
-  maxOrd(){ return items.reduce((m, i) => Math.max(m, i.ord || 0), 0); },
-  async add(name, shooting){
-    return F.takeTicket(name, shooting ? {status:'shooting', startedAt:Date.now()} : {});
-  },
-  callNext(){
-    const cur = this.current(), up = {};
-    if (cur) Object.assign(up, {[`q/${cur.n}/status`]:'waiting', [`q/${cur.n}/startedAt`]:null, [`q/${cur.n}/ord`]:this.maxOrd() + 1});
-    const nx = this.waiting().find(i => i !== cur) || null;
-    if (nx) Object.assign(up, {[`q/${nx.n}/status`]:'shooting', [`q/${nx.n}/startedAt`]:Date.now()});
-    if (Object.keys(up).length) F.update(F.R(), up).catch(fail);
-    return nx;
-  },
-  start(n){
-    const cur = this.current(), up = {[`q/${n}/status`]:'shooting', [`q/${n}/startedAt`]:Date.now()};
-    if (cur && cur.n !== +n) Object.assign(up, {[`q/${cur.n}/status`]:'waiting', [`q/${cur.n}/startedAt`]:null});
-    return F.update(F.R(), up).catch(fail);
-  },
-  skip(n){ return F.update(F.R(), {[`q/${n}/status`]:'waiting', [`q/${n}/startedAt`]:null, [`q/${n}/ord`]:this.maxOrd() + 1}).catch(fail); },
-  remove(n){ return F.update(F.R(), {[`q/${n}`]:null, [`keys/${n}`]:null}).catch(fail); },
-  reset(){ return F.update(F.R(), {seq:0, q:null, keys:null}).catch(fail); },
+  async add(name, shooting){ const st = await staff('ticket', {name, shooting:!!shooting}); return st.ticket; },
+  async callNext(){ const st = await staff('next'); return st.called ? this.find(st.called) : null; },
+  start(n){ return staff('start', {n:+n}).catch(fail); },
+  skip(n){ return staff('skip', {n:+n}).catch(fail); },
+  remove(n){ return staff('remove', {n:+n}).catch(fail); },
+  reset(){ return staff('reset').catch(fail); },
   avgMins(){
     const ds = this.done().filter(i => i.startedAt && i.doneAt).slice(-8);
     if (!ds.length) return 3;
@@ -561,57 +564,47 @@ const Q = {
   },
   position(it){ return this.waiting().indexOf(it); },
 };
-const keyOf = async n => (await F.get(F.R('keys/' + n))).val();
 
-/* ================= Login gate ================= */
-let isOwner = false, started = false;
-function gate(msg, {login = false, out = false} = {}){
-  $('#gate').hidden = false; $('#gateMsg').innerHTML = msg;
-  $('#gateLogin').hidden = !login; $('#gateOut').hidden = !out;
+/* ================= PIN gate ================= */
+let started = false;
+function gate(msg, pin = false){
+  $('#gate').hidden = false; $('#gateMsg').innerHTML = msg; $('#pinForm').hidden = !pin;
+  if (pin) setTimeout(() => $('#pinIn').focus(), 50);
 }
-$('#gateLogin').onclick = async () => {
-  try { await F.google(); } catch (e) { if (e.code !== 'auth/popup-closed-by-user') gate('ล็อกอินไม่สำเร็จ ลองใหม่อีกครั้ง', {login:true}); }
-};
-$('#gateOut').onclick = async () => { await F.logout(); };
-$('#userBtn').onclick = async () => {
-  const u = F.auth.currentUser;
-  if (confirm(`เข้าสู่ระบบเป็น ${u?.email}\n\nต้องการออกจากระบบ?`)) { await F.logout(); location.reload(); }
-};
-F.onUser(async u => {
-  if (!u || u.isAnonymous) { gate('หน้านี้สำหรับ<b>ผู้ดูแลตู้ถ่ายรูป</b><br>กรุณาเข้าสู่ระบบด้วยบัญชี Google ที่ได้รับสิทธิ์', {login:true}); return; }
-  gate('กำลังตรวจสิทธิ์…');
-  try { await F.get(F.R('keys')); }
-  catch { gate(`บัญชี <b>${esc(u.email)}</b> ยังไม่มีสิทธิ์ดูแลตู้<br>ให้เจ้าของระบบเพิ่มอีเมลนี้ในเมนู ⚙️ ตั้งค่าเพิ่มเติม`, {out:true}); return; }
-  isOwner = u.email === F.OWNER;
-  $('#gate').hidden = true;
-  $('#userBtn').innerHTML = u.photoURL ? `<img src="${esc(u.photoURL)}" alt="" referrerpolicy="no-referrer">` : '👤';
-  if (!started) { started = true; startSync(); }
-});
-
-function startSync(){
-  F.onValue(F.R('q'), s => { items = Object.values(s.val() || {}).sort((a, b) => a.ord - b.ord); renderQueueAll(); }, fail);
-  F.onValue(F.R('settings'), s => { cloud = s.val() || {}; $('#setSelf').checked = !!cloud.selfTicket; });
-  F.onValue(F.R('gallery'), s => { gallery = s.val() || {}; renderGallery(); }, fail);
-  F.onValue(F.ref(F.db, '.info/connected'), s => {
-    const on = !!s.val(); $('#syncDot').style.background = on ? 'var(--ok)' : '#ff8a9f';
-    $('#syncDot').parentElement.title = on ? 'เชื่อมต่อออนไลน์แล้ว' : 'ออฟไลน์ — กำลังเชื่อมต่อใหม่';
-  });
-  if (isOwner) {
-    $('#staffBox').hidden = false;
-    F.onValue(F.R('staff'), s => {
-      const list = Object.keys(s.val() || {});
-      $('#staffList').innerHTML = `<div>${esc(F.OWNER)} <small style="color:var(--dim);padding-right:8px">เจ้าของ</small></div>` +
-        list.map(k => `<div>${esc(k.replaceAll(',', '.'))}<button class="btn btn-sm btn-ghost btn-danger" data-rm="${esc(k)}" aria-label="ลบสิทธิ์">✕</button></div>`).join('');
-    });
+function lockOut(){ PIN = ''; localStorage.removeItem('pb.pin'); gate('รหัสผู้ดูแลไม่ถูกต้อง กรุณาใส่ใหม่', true); }
+let settingPin = false;
+async function boot(){
+  if (!F.configured()) { gate('ยังไม่ได้เชื่อมต่อ Apps Script<br><small>ใส่ URL เว็บแอปใน js/api.js</small>'); return; }
+  gate('กำลังเชื่อมต่อ…');
+  try {
+    const {hasPin} = await F.post({a:'hasPin'});
+    if (!hasPin) { settingPin = true; gate('ตั้ง<b>รหัสผู้ดูแล</b>ครั้งแรก (อย่างน้อย 4 ตัว)<br><small>ใช้รหัสนี้เข้าหน้าผู้ดูแลทุกเครื่อง</small>', true); return; }
+    if (!PIN) { gate('หน้านี้สำหรับ<b>ผู้ดูแลตู้ถ่ายรูป</b><br>ใส่รหัสผู้ดูแลเพื่อเข้าใช้งาน', true); return; }
+    const a = await F.post({a:'auth', pin:PIN});
+    $('#lnkSheet').href = a.sheet; $('#lnkSheet').hidden = false;
+    $('#lnkDrive').href = a.folder; $('#lnkDrive').hidden = false;
+    $('#gate').hidden = true;
+    if (!started) { started = true; startSync(); }
+  } catch (e) {
+    if (e.auth) lockOut(); else gate('เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ ตรวจอินเทอร์เน็ตแล้วรีเฟรช<br><small>' + esc(e.message) + '</small>');
   }
 }
-$('#setSelf').onchange = e => F.update(F.R('settings'), {selfTicket:e.target.checked}).then(() => toast(e.target.checked ? 'เปิดให้ลูกค้ากดรับคิวเองแล้ว' : 'ปิดการรับคิวเองแล้ว')).catch(fail);
-$('#staffForm').onsubmit = e => {
-  e.preventDefault(); const v = $('#staffEmail').value.trim().toLowerCase();
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) { toast('อีเมลไม่ถูกต้อง'); return; }
-  F.set(F.R('staff/' + F.emailKey(v)), true).then(() => { $('#staffEmail').value = ''; toast('เพิ่มผู้ดูแลแล้ว'); }).catch(fail);
+$('#pinForm').onsubmit = async e => {
+  e.preventDefault();
+  const v = $('#pinIn').value.trim(); if (!v) return;
+  if (settingPin) {
+    try { await F.post({a:'setPin', pin:v}); settingPin = false; toast('ตั้งรหัสผู้ดูแลแล้ว'); }
+    catch (err) { toast(err.message); return; }
+  }
+  PIN = v; localStorage.setItem('pb.pin', v); $('#pinIn').value = ''; boot();
 };
-$('#staffList').addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (b && confirm('ลบสิทธิ์ผู้ดูแลคนนี้?')) F.remove(F.R('staff/' + b.dataset.rm)).catch(fail); });
+$('#userBtn').onclick = () => { if (confirm('ออกจากระบบผู้ดูแลบนเครื่องนี้?')) { localStorage.removeItem('pb.pin'); location.reload(); } };
+
+function startSync(){
+  poller = F.poll(3000, applyState, () => syncDot(false));
+  loadGallery();
+}
+$('#setSelf').onchange = e => staff('settings', {selfTicket:e.target.checked}).then(() => toast(e.target.checked ? 'เปิดให้ลูกค้ากดรับคิวเองแล้ว' : 'ปิดการรับคิวเองแล้ว')).catch(fail);
 const showPageQr = () => { qr($('#pageQr'), CUSTOMER_URL, 260); $('#pageUrl').textContent = CUSTOMER_URL; $('#dlgQr').showModal(); };
 $('#btnQrPage').onclick = showPageQr; $('#btnQrPage2').onclick = showPageQr;
 
@@ -623,6 +616,7 @@ function route(){
   $$('.view').forEach(s => s.classList.toggle('active', s.id === 'view-' + view));
   $$('.tab').forEach(t => t.dataset.view === view ? t.setAttribute('aria-current','page') : t.removeAttribute('aria-current'));
   if (view === 'booth' && v !== 'display') startCamera();
+  if (view === 'gallery' && started) loadGallery();
 }
 $$('.tab').forEach(t => t.addEventListener('click', () => { location.hash = t.dataset.view; }));
 addEventListener('hashchange', route);
@@ -902,7 +896,8 @@ async function runSession(){
   $('#shutter').disabled = true; $('#btnNext').disabled = true;
   let cur = Q.current();
   try {
-    if (!cur) cur = Q.waiting()[0] ? Q.callNext() : await Q.add('Walk-in', true);
+    if (!cur) cur = Q.waiting()[0] ? await Q.callNext() : await Q.add('Walk-in', true);
+    if (!cur) throw new Error('เรียกคิวไม่สำเร็จ');
   } catch (e) { fail(e); busy = false; $('#shutter').disabled = false; $('#btnNext').disabled = false; return; }
   activeN = cur.n;
   const shots = [];
@@ -947,15 +942,12 @@ $('#resSave').onclick = async () => {
   const btn = $('#resSave'); btn.disabled = true; btn.textContent = 'กำลังอัปโหลด…';
   try {
     const {comp, meta} = lastResult, n = activeN;
-    const k = (await keyOf(n)) || F.secret();
-    const gid = 'g' + meta.time.toString(36) + F.secret(4);
-    const up = {
-      ['pics/' + k]: {img:scaled(comp, 1600, .82), no:meta.no, name:meta.name, at:meta.time},
-      ['gallery/' + gid]: {no:meta.no, name:meta.name, at:meta.time, k, layout:curCustom() ? 'custom' : S.layout, t:scaled(comp, 420, .7)},
-      ['keys/' + n]: k,
-    };
-    if (Q.find(n)) Object.assign(up, {[`q/${n}/status`]:'done', [`q/${n}/doneAt`]:Date.now(), [`q/${n}/g`]:gid});
-    await F.update(F.R(), up);
+    // full-quality original goes to Google Drive; a small thumbnail goes to the Sheet for the gallery
+    const st = await staff('save', {n, no:meta.no, name:meta.name, at:meta.time, layout:curCustom() ? 'custom' : S.layout,
+      img:comp.toDataURL('image/jpeg', .9), thumb:scaled(comp, 300, .6)});
+    const gid = st.saved.id;
+    gallery[gid] = {no:meta.no, name:meta.name, at:meta.time, k:st.saved.k, t:scaled(comp, 300, .6)};
+    renderGallery(); loadGallery();
     toast(`บันทึกแล้ว · คิว ${meta.no} เสร็จเรียบร้อย ✅`);
     if (S.autoPrint) printImage(comp.toDataURL('image/jpeg', .95));
     $('#dlgResult').close();
@@ -963,7 +955,8 @@ $('#resSave').onclick = async () => {
   } catch (e) { fail(e); }
   finally { btn.disabled = false; btn.textContent = '💾 บันทึก & จบคิว'; }
 };
-$('#btnNext').onclick = () => { const n = Q.callNext(); toast(n ? `เรียกคิว ${F.qNo(n.n)} 📣` : 'ไม่มีคิวรออยู่'); };
+const callNext = async () => { try { const n = await Q.callNext(); toast(n ? `เรียกคิว ${F.qNo(n.n)} 📣` : 'ไม่มีคิวรออยู่'); } catch (e) { fail(e); } };
+$('#btnNext').onclick = callNext;
 document.addEventListener('keydown', e => {
   if (e.code !== 'Space' || !$('#view-booth').classList.contains('active')) return;
   if (e.target.closest('input,select,textarea,button,dialog') || document.querySelector('dialog[open]')) return;
@@ -1016,8 +1009,8 @@ $('#qList').addEventListener('click', e => {
   else if (act === 'del') { if (confirm(`ยกเลิกคิว ${F.qNo(id)}?`)) Q.remove(id); }
   else if (act === 'view') openSession(id);
 });
-$('#btnCallNext').onclick = () => { const n = Q.callNext(); toast(n ? `เรียกคิว ${F.qNo(n.n)} 📣` : 'ไม่มีคิวรออยู่'); };
-$('#btnResetQ').onclick = () => { if (confirm('ล้างคิวทั้งหมดและเริ่มนับ A001 ใหม่?\n(รูปในคลังรูปจะไม่ถูกลบ ลูกค้ายังโหลดรูปจาก QR เดิมได้)')) Q.reset().then(() => toast('ล้างคิวแล้ว')); };
+$('#btnCallNext').onclick = callNext;
+$('#btnResetQ').onclick = () => { if (confirm('ล้างคิวทั้งหมดและเริ่มนับ A001 ใหม่?\n(รูปใน Drive และคลังรูปจะไม่ถูกลบ ลูกค้ายังโหลดรูปจาก QR เดิมได้)')) Q.reset().then(() => toast('ล้างคิวแล้ว')); };
 $('#ticketForm').onsubmit = async e => {
   e.preventDefault();
   const btn = e.submitter; btn && (btn.disabled = true);
@@ -1051,8 +1044,12 @@ function doLookup(silent){
 $('#lookupForm').onsubmit = e => { e.preventDefault(); doLookup(); };
 $('#lookupRes').addEventListener('click', e => { const b = e.target.closest('[data-view]'); if (b) openSession(b.dataset.view); });
 
-/* ================= Gallery (booth/gallery thumbnails, booth/pics/{secret} full image) ================= */
+/* ================= Gallery (Sheet "รูปภาพ" thumbnails, originals in Drive) ================= */
 let gallery = {}, viewing = null;
+async function loadGallery(){
+  try { const r = await staff('gallery'); gallery = Object.fromEntries(r.gallery.map(g => [g.id, g])); renderGallery(); }
+  catch (e) { fail(e); }
+}
 function renderGallery(){
   const grid = $('#gGrid');
   let list = Object.entries(gallery).map(([id, g]) => ({id, ...g})).sort((a, b) => b.at - a.at);
@@ -1085,8 +1082,8 @@ async function openSession(gid){
   $('#viewShare').hidden = !navigator.canShare;
   if (!$('#dlgView').open) $('#dlgView').showModal();
   try {
-    const p = (await F.get(F.R('pics/' + g.k))).val();
-    if (p && viewing?.gid === gid) { viewing.img = p.img; $('#viewImg').src = p.img; }
+    const p = await F.get({a:'photo', k:g.k});
+    if (viewing?.gid === gid) { viewing.img = p.img; $('#viewImg').src = p.img; }
   } catch (e) { fail(e); }
 }
 const imgBlob = async () => (await fetch(viewing.img || viewing.g.t)).blob();
@@ -1097,8 +1094,8 @@ $('#viewShare').onclick = async () => {
     if (navigator.canShare({files:[f]})) await navigator.share({files:[f], title:'Snap Booth'}); } catch {}
 };
 $('#viewDel').onclick = async () => {
-  if (!viewing || !confirm(`ลบรูปของคิว ${viewing.g.no}? ลบแล้วกู้คืนไม่ได้ และลูกค้าจะโหลดรูปนี้ไม่ได้อีก`)) return;
-  try { await F.update(F.R(), {['gallery/' + viewing.gid]:null, ['pics/' + viewing.g.k]:null}); $('#dlgView').close(); toast('ลบรูปแล้ว'); }
+  if (!viewing || !confirm(`ลบรูปของคิว ${viewing.g.no}? ไฟล์จะย้ายไปถังขยะของ Drive (กู้คืนได้ใน 30 วัน) และลูกค้าจะโหลดรูปนี้ไม่ได้อีก`)) return;
+  try { await staff('delPhoto', {id:viewing.gid}); delete gallery[viewing.gid]; renderGallery(); $('#dlgView').close(); toast('ย้ายรูปไปถังขยะ Drive แล้ว'); }
   catch (e) { fail(e); }
 };
 
@@ -1107,6 +1104,7 @@ $$('dialog').forEach(d => {
 });
 
 /* ================= Init ================= */
+boot();
 renderOptions();
 loadFrames();
 renderQueueAll();

@@ -73,6 +73,13 @@ header small{display:block;color:var(--dim);font-size:.8rem;font-family:var(--fo
 @keyframes sp{to{transform:rotate(360deg)}}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#fff;color:#111;padding:10px 18px;border-radius:999px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.4);animation:toast 2.6s var(--ease) forwards;z-index:9}
 @keyframes toast{0%{opacity:0;transform:translate(-50%,10px)}10%,85%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}
+.board{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.board li{display:grid;grid-template-columns:64px 1fr auto;align-items:center;gap:10px;padding:8px 12px;border-radius:12px;background:rgba(0,0,0,.22)}
+.board li:first-child:not(.none){background:rgba(34,197,94,.14)}
+.board b{font-family:var(--head);font-size:1.15rem}
+.board span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.board small{color:var(--muted);font-size:.78rem}
+.board .none{display:block;text-align:center;color:var(--muted)}
 .foot{text-align:center;color:var(--dim);font-size:.8rem;margin-top:20px}
 .foot a{color:var(--muted)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
@@ -92,6 +99,11 @@ header small{display:block;color:var(--dim);font-size:.8rem;font-family:var(--fo
         <div class="big" id="nowNo" aria-live="polite">—</div>
         <div class="mini"><div><b id="nWait">–</b><small>รอคิว</small></div><div><b id="nEta">–</b><small>นาที</small></div></div>
       </div>
+    </section>
+
+    <section class="card" aria-labelledby="hBoard">
+      <p class="label" id="hBoard">คิวถัดไป</p>
+      <ol class="board" id="board"><li class="none">กำลังโหลด…</li></ol>
     </section>
 
     <div id="mine" aria-live="polite"></div>
@@ -120,7 +132,7 @@ header small{display:block;color:var(--dim);font-size:.8rem;font-family:var(--fo
 </div>
 
 <script type="module">
-import * as F from './js/fb.js';
+import * as F from './js/api.js';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmtTime = t => t ? new Date(t).toLocaleTimeString('th-TH', {hour:'2-digit', minute:'2-digit'}) : '';
@@ -136,7 +148,7 @@ if (pk && /^[a-z0-9]{6,20}$/.test(pk)) {
   history.replaceState(null, '', location.pathname);
 }
 
-let items = {}, settings = {}, pics = {};
+let items = {}, settings = {}, pics = {}, lastOk = 0;
 const list = () => Object.values(items).sort((a, b) => a.ord - b.ord);
 const waiting = () => list().filter(i => i.status === 'waiting');
 const current = () => list().find(i => i.status === 'shooting');
@@ -155,10 +167,12 @@ function statusHtml(it){
     pct: Math.round(100 * (1 - a / Math.max(w, 1)))};
 }
 
+// photo comes from Google Drive through the Apps Script (only with this ticket's secret key)
 function loadPic(k){
   if (pics[k] !== undefined) return;
   pics[k] = null;
-  F.onValue(F.R('pics/' + k), s => { pics[k] = s.val() || false; renderMine(); }, () => { pics[k] = false; renderMine(); });
+  F.get({a:'photo', k}).then(p => { pics[k] = p; renderMine(); })
+    .catch(e => { pics[k] = e.gone ? false : undefined; if (e.gone) renderMine(); });
 }
 
 let prevStatus = {};
@@ -201,8 +215,14 @@ $('#mine').addEventListener('click', async e => {
   } else if (t.dataset.rm) { mine = mine.filter(m => m.k !== t.dataset.rm); saveMine(); renderMine(); }
 });
 
+function renderBoard(){
+  const nx = waiting().slice(0, 6);
+  $('#board').innerHTML = nx.length ? nx.map((i, idx) => `<li><b>${F.qNo(i.n)}</b><span>${esc(i.name)}</span><small>${idx === 0 ? 'คิวถัดไป' : '~' + Math.round((idx + (current() ? 1 : 0)) * avgMins()) + ' นาที'}</small></li>`).join('')
+    : '<li class="none">ไม่มีคิวรอ</li>';
+}
 function renderAll(){
   const cur = current(), w = waiting().length;
+  renderBoard();
   $('#nowNo').textContent = cur ? F.qNo(cur.n) : 'ว่าง';
   $('#nWait').textContent = w; $('#nEta').textContent = w ? '~' + Math.round(w * avgMins()) : '0';
   const self = !!settings.selfTicket;
@@ -224,27 +244,29 @@ $('#takeForm').onsubmit = async e => {
   e.preventDefault();
   const btn = e.submitter; btn.disabled = true; btn.textContent = 'กำลังรับคิว…';
   try {
-    const t = await F.takeTicket($('#tName').value);
+    const st = await F.post({a:'ticket', name:$('#tName').value}), t = st.ticket;
+    applyState(st);
     mine.push({k:t.k, n:t.n, c:t.createdAt, added:Date.now()}); saveMine();
     $('#tName').value = ''; toast(`ได้คิว ${F.qNo(t.n)} แล้ว 🎉`); renderAll(); scrollTo({top:0, behavior:'smooth'});
-  } catch (err) { console.error(err); toast('รับคิวไม่สำเร็จ ลองใหม่อีกครั้ง'); }
+  } catch (err) { console.error(err); toast(err.message || 'รับคิวไม่สำเร็จ ลองใหม่อีกครั้ง'); }
   finally { btn.disabled = false; btn.textContent = 'รับคิว'; }
 };
 
-try {
-  await F.anon();
-  F.onValue(F.R('q'), s => {
-    items = s.val() || {};
-    // remember createdAt for tickets that came from a QR, so a later queue reset can't show someone else's ticket
-    let ch = false; mine.forEach(m => { if (m.n && !m.c && items[m.n] && items[m.n].createdAt < (m.added || 0) + 1) { m.c = items[m.n].createdAt; ch = true; } });
-    if (ch) saveMine();
-    renderAll();
-  }, () => { $('#conn').textContent = 'เชื่อมต่อไม่สำเร็จ'; });
-  F.onValue(F.R('settings'), s => { settings = s.val() || {}; renderAll(); });
-  F.onValue(F.ref(F.db, '.info/connected'), s => { $('#conn').innerHTML = s.val() ? '🟢 อัปเดตอัตโนมัติ · <a href="./">สำหรับผู้ดูแลตู้</a>' : '🟠 กำลังเชื่อมต่อใหม่…'; });
-} catch (e) {
-  console.error(e); $('#conn').textContent = 'เชื่อมต่อไม่สำเร็จ — ตรวจอินเทอร์เน็ตแล้วรีเฟรช';
+function applyState(st){
+  items = Object.fromEntries((st.items || []).map(i => [i.n, i])); settings = st.settings || {};
+  // remember createdAt for tickets that came from a QR, so a later queue reset can't show someone else's ticket
+  let ch = false; mine.forEach(m => { if (m.n && !m.c && items[m.n] && items[m.n].createdAt <= (m.added || 0)) { m.c = items[m.n].createdAt; ch = true; } });
+  if (ch) saveMine();
+  lastOk = Date.now(); renderAll(); conn();
 }
+function conn(){
+  const age = Date.now() - lastOk;
+  $('#conn').innerHTML = !lastOk ? 'กำลังเชื่อมต่อ…' : age < 15000
+    ? `🟢 อัปเดตอัตโนมัติ · ล่าสุด ${new Date(lastOk).toLocaleTimeString('th-TH')} · <a href="./">สำหรับผู้ดูแลตู้</a>`
+    : '🟠 ขาดการเชื่อมต่อ — กำลังลองใหม่…';
+}
+if (!F.configured()) $('#conn').textContent = 'ระบบยังไม่พร้อม (ยังไม่ได้เชื่อม Apps Script)';
+else { F.poll(4000, applyState, () => conn()); setInterval(conn, 5000); }
 renderMine();
 </script>
 </body>

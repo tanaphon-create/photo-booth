@@ -1,6 +1,6 @@
 // Snap Booth — talks to its own Google Apps Script web app (Google Sheet = queue, Google Drive = photos)
 // Paste the web app URL (ends with /exec) below after deploying apps-script/Code.gs
-export const API_URL = '';
+export const API_URL = 'https://script.google.com/macros/s/AKfycbxgEZmQy6WsICy5wxb4NsWNUoVWCaG_G3DTBGIjQ6ccdQ7R-S2MC956vLj9wuyDaTH_QQ/exec';
 
 export const qNo = n => 'A' + String(n).padStart(3, '0');
 export const configured = () => /^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/.test(API_URL);

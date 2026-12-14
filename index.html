@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#07120c">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 :root{
   --bg:#07120c; --bg2:#0e1d15; --panel:rgba(255,255,255,.05); --panel-b:rgba(255,255,255,.09);
@@ -115,6 +115,10 @@ kbd{background:rgba(255,255,255,.1);border-radius:6px;padding:1px 7px;font-famil
 .logo-prev{display:flex;gap:8px;align-items:center}
 .logo-prev img{height:44px;max-width:150px;object-fit:contain;border-radius:8px;padding:4px;background:repeating-conic-gradient(rgba(255,255,255,.14) 0 25%,transparent 0 50%) 0 0/12px 12px}
 .sw.pat{background-size:cover!important}
+.res-qr{display:flex;gap:12px;align-items:center;background:rgba(255,255,255,.06);border-radius:14px;padding:10px;font-size:.85rem;color:var(--muted)}
+.res-qr #resQr{background:#fff;padding:6px;border-radius:8px;line-height:0}
+.up-pill{position:fixed;left:16px;bottom:16px;z-index:60;background:#0f2a1a;border:1px solid rgba(74,222,128,.4);color:#bbf7d0;padding:8px 14px;border-radius:999px;font-size:.85rem;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.up-pill.err{border-color:#f87171;color:#fecaca}
 .frame-tools{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px}
 .opt{border:1px solid var(--panel-b);background:rgba(0,0,0,.2);border-radius:var(--r-sm);padding:10px 6px;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:.82rem;color:var(--muted);transition:.2s}
 .opt:hover{color:var(--text);border-color:rgba(255,255,255,.2)}
@@ -323,7 +327,7 @@ body.is-display .display{display:grid}
           </div>
           <input type="file" id="logoFile" accept="image/png,image/jpeg,image/webp" hidden>
           <p class="hint" style="text-align:left;margin:10px 0 0">ถ้ามีรูปชื่องาน จะแสดงแทนข้อความ · ใช้ PNG พื้นโปร่งใสจะสวยที่สุด</p>
-          <p class="hint" style="text-align:left;margin:10px 0 0">＋ นำเข้ากรอบ: ไฟล์ PNG ที่เว้นช่องใส่รูปเป็น<b>พื้นโปร่งใส</b> ระบบจะหาช่องและนับจำนวนภาพให้เอง (ทำใน Canva ได้)</p>
+          <p class="hint" style="text-align:left;margin:10px 0 0">＋ นำเข้ากรอบ: ไฟล์ PNG ที่เว้นช่องใส่รูปเป็น<b>พื้นโปร่งใส</b> ระบบจะหาช่องและนับจำนวนภาพให้เอง (ทำใน Canva ได้) · ขนาดแนะนำ 600×1800 px (แถบ 2×6") หรือ 1200×1800 px (4×6")</p>
         </div>
         <details class="panel more">
           <summary>⚙️ ตั้งค่าเพิ่มเติม <span aria-hidden="true">▾</span></summary>
@@ -335,7 +339,7 @@ body.is-display .display{display:grid}
           </label>
           <label class="switch">กลับด้านภาพ (กระจก) <input type="checkbox" id="setMirror" checked></label>
           <label class="switch">เสียงชัตเตอร์ <input type="checkbox" id="setSound" checked></label>
-          <label class="switch">พิมพ์แถบ 2 ชุดต่อแผ่น (4×6") <input type="checkbox" id="setPrint2" checked></label>
+          <label class="switch">พิมพ์แถบ 2×6" สองแถบต่อแผ่น 4×6" (ตัดครึ่ง) <input type="checkbox" id="setPrint2" checked></label>
           <label class="switch">พิมพ์อัตโนมัติหลังบันทึก <input type="checkbox" id="setAutoPrint"></label>
           <label class="switch">ให้ลูกค้ากดรับคิวเองจากมือถือ <input type="checkbox" id="setSelf"></label>
           <div class="row" style="margin:6px 0 10px">
@@ -430,6 +434,7 @@ body.is-display .display{display:grid}
     <div class="dlg-side">
       <h2 id="resTitle">สวยมาก! ✨</h2>
       <p style="color:var(--muted);margin:0" id="resSub"></p>
+      <div class="res-qr" id="resQrBox" hidden><div id="resQr"></div><span>ลูกค้าสแกนเพื่อรับรูป<br>รูปจะขึ้นในมือถือเมื่ออัปโหลดเสร็จ</span></div>
       <button class="btn btn-primary" id="resSave">💾 บันทึก &amp; จบคิว</button>
       <button class="btn" id="resPrint">🖨️ พิมพ์</button>
       <button class="btn" id="resRetake">🔁 ถ่ายใหม่</button>
@@ -483,6 +488,7 @@ body.is-display .display{display:grid}
 </dialog>
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
+<div class="up-pill" id="upPill" role="status" hidden></div>
 
 <script type="module">
 import * as F from './js/api.js';
@@ -508,13 +514,13 @@ const fail = e => { console.error(e); if (e?.auth) { lockOut(); return; } toast(
 
 /* ================= Settings (local, per booth device) ================= */
 const LAYOUTS = {
-  single:{label:'1 ภาพ', count:1, cols:1, rows:1, w:1200, h:1500, pad:60, gap:0,
+  single:{label:'1 ภาพ · 4×6"', count:1, cols:1, rows:1, w:1080, h:1380, pad:60, gap:0, foot:300,
     icon:'<svg viewBox="0 0 34 34" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="4" width="18" height="26" rx="2"/><rect x="11" y="7" width="12" height="15" rx="1" fill="currentColor" opacity=".35"/></svg>'},
-  strip3:{label:'แถบ 3 ภาพ', count:3, cols:1, rows:3, w:800, h:600, pad:50, gap:28,
+  strip3:{label:'แถบ 3 ภาพ · 2×6"', count:3, cols:1, rows:3, w:528, h:460, pad:36, gap:24, foot:300,
     icon:'<svg viewBox="0 0 34 34" fill="none" stroke="currentColor" stroke-width="2"><rect x="11" y="3" width="12" height="28" rx="2"/><g fill="currentColor" opacity=".35"><rect x="13" y="5" width="8" height="6"/><rect x="13" y="13" width="8" height="6"/><rect x="13" y="21" width="8" height="6"/></g></svg>'},
-  strip:{label:'แถบ 4 ภาพ', count:4, cols:1, rows:4, w:800, h:600, pad:50, gap:28,
+  strip:{label:'แถบ 4 ภาพ · 2×6"', count:4, cols:1, rows:4, w:528, h:352, pad:36, gap:20, foot:260,
     icon:'<svg viewBox="0 0 34 34" fill="none" stroke="currentColor" stroke-width="2"><rect x="11" y="2" width="12" height="30" rx="2"/><g fill="currentColor" opacity=".35"><rect x="13" y="4" width="8" height="5"/><rect x="13" y="10.5" width="8" height="5"/><rect x="13" y="17" width="8" height="5"/></g></svg>'},
-  grid:{label:'ตาราง 2×2', count:4, cols:2, rows:2, w:800, h:800, pad:60, gap:28,
+  grid:{label:'ตาราง 2×2 · 4×6"', count:4, cols:2, rows:2, w:538, h:688, pad:50, gap:24, foot:300,
     icon:'<svg viewBox="0 0 34 34" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="3" width="24" height="28" rx="2"/><g fill="currentColor" opacity=".35"><rect x="8" y="6" width="8" height="8"/><rect x="18" y="6" width="8" height="8"/><rect x="8" y="16" width="8" height="8"/><rect x="18" y="16" width="8" height="8"/></g></svg>'},
 };
 const FILTERS = {
@@ -875,18 +881,24 @@ $('#setAutoPrint').checked = S.autoPrint; $('#setAutoPrint').onchange = e => { S
 // prints through a hidden iframe; a tall strip is printed twice side by side (one 4×6" sheet → cut into two 2×6" strips)
 async function printImage(src){
   try {
-    const im = await loadImg(src);
-    const two = S.print2 && im.naturalWidth / im.naturalHeight < .55;
+    const im = await loadImg(src), iw = im.naturalWidth, ih = im.naturalHeight;
+    let out = src;
+    if (S.print2 && iw / ih < .55) {
+      // two copies side by side on one 4×6" sheet at 300 dpi → cut down the middle into two 2×6" strips
+      const c = document.createElement('canvas'); c.width = 1200; c.height = 1800;
+      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 1200, 1800);
+      const k = Math.min(600 / iw, 1800 / ih), dw = iw * k, dh = ih * k;
+      [0, 600].forEach(ox => x.drawImage(im, ox + (600 - dw) / 2, (1800 - dh) / 2, dw, dh));
+      out = c.toDataURL('image/jpeg', .95);
+    }
     document.querySelector('iframe.print-frame')?.remove();
     const f = document.createElement('iframe'); f.className = 'print-frame'; f.setAttribute('aria-hidden', 'true');
     f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
     document.body.appendChild(f);
     const d = f.contentDocument;
     d.open();
-    d.write(`<!DOCTYPE html><html><head><title>Snap Booth</title><style>@page{margin:0}html,body{margin:0;height:100%;background:#fff}
-      body{display:flex;align-items:center;justify-content:center;gap:${two ? '2%' : '0'}}
-      img{display:block;max-height:100vh;max-width:${two ? '49%' : '100%'};object-fit:contain}</style></head>
-      <body><img src="${src}" alt="">${two ? `<img src="${src}" alt="">` : ''}</body></html>`);
+    d.write(`<!DOCTYPE html><html><head><title>Snap Booth</title><style>@page{size:4in 6in;margin:0}html,body{margin:0;width:4in;height:6in;background:#fff}
+      img{display:block;width:4in;height:6in;object-fit:contain}</style></head><body><img src="${out}" alt=""></body></html>`);
     d.close();
     await Promise.all([...d.images].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; })));
     f.contentWindow.focus(); f.contentWindow.print();
@@ -943,7 +955,7 @@ function composeCustom(frames, P){
 async function compose(frames, meta, P){
   if (P && P.cf) return composeCustom(frames, P);
   const L = LAYOUTS[S.layout] || LAYOUTS.strip, Fr = FRAMES[S.frame] || FRAMES.white;
-  const footer = L.count === 1 ? 190 : 210;
+  const footer = L.foot;
   const W = L.pad * 2 + L.cols * L.w + (L.cols - 1) * L.gap;
   const H = L.pad * 2 + L.rows * L.h + (L.rows - 1) * L.gap + footer;
   const c = document.createElement('canvas'); c.width = W; c.height = H;
@@ -952,10 +964,10 @@ async function compose(frames, meta, P){
   frames.forEach((f, i) => {
     const col = i % L.cols, row = Math.floor(i / L.cols);
     const px = L.pad + col * (L.w + L.gap), py = L.pad + row * (L.h + L.gap);
-    x.save(); x.shadowColor = 'rgba(0,0,0,.22)'; x.shadowBlur = 24; x.shadowOffsetY = 8; x.fillStyle = '#fff';
-    x.beginPath(); x.roundRect ? x.roundRect(px, py, L.w, L.h, 18) : x.rect(px, py, L.w, L.h); x.fill(); x.restore();
+    x.save(); x.shadowColor = 'rgba(0,0,0,.22)'; x.shadowBlur = 16; x.shadowOffsetY = 5; x.fillStyle = '#fff';
+    x.beginPath(); x.roundRect ? x.roundRect(px, py, L.w, L.h, 12) : x.rect(px, py, L.w, L.h); x.fill(); x.restore();
     x.save(); x.beginPath();
-    x.roundRect ? x.roundRect(px, py, L.w, L.h, 18) : x.rect(px, py, L.w, L.h);
+    x.roundRect ? x.roundRect(px, py, L.w, L.h, 12) : x.rect(px, py, L.w, L.h);
     x.clip(); x.drawImage(f, px, py, L.w, L.h); x.restore();
   });
   const fy = H - footer, cy = fy + footer * .5 - 6;
@@ -992,12 +1004,10 @@ async function runSession(){
   if (busy || !stream) return;
   busy = true;
   $('#shutter').disabled = true; $('#btnNext').disabled = true;
-  let cur = Q.current();
-  try {
-    if (!cur) cur = Q.waiting()[0] ? await Q.callNext() : await Q.add('Walk-in', true);
-    if (!cur) throw new Error('เรียกคิวไม่สำเร็จ');
-  } catch (e) { fail(e); busy = false; $('#shutter').disabled = false; $('#btnNext').disabled = false; return; }
-  activeN = cur.n;
+  // start shooting right away; calling/creating the ticket runs on the server in parallel
+  const now = Q.current();
+  const curP = now ? Promise.resolve(now) : (Q.waiting()[0] ? Q.callNext() : Q.add('Walk-in', true));
+  curP.catch(() => {});
   const shots = [];
   $('#liveThumbs').innerHTML = '';
   const P = plan();
@@ -1014,6 +1024,10 @@ async function runSession(){
     await sleep(700);
   }
   $('#stageBadge').textContent = 'กำลังจัดภาพ…';
+  let cur;
+  try { cur = await curP; if (!cur) throw new Error('เรียกคิวไม่สำเร็จ'); }
+  catch (e) { fail(e); $('#stageBadge').textContent = ''; endSession(); return; }
+  activeN = cur.n;
   const meta = {time:Date.now(), no:F.qNo(cur.n), name:cur.name};
   const comp = await compose(shots, meta, P);
   setStageSlot(P.slots[0]);
@@ -1021,6 +1035,7 @@ async function runSession(){
   lastResult = {comp, blob, meta, url:URL.createObjectURL(blob)};
   $('#resImg').src = lastResult.url;
   $('#resSub').textContent = `คิว ${meta.no} · ${cur.name}`;
+  $('#resQrBox').hidden = !cur.k; if (cur.k) qr($('#resQr'), custLink(cur.n, cur.k), 110);
   $('#stageBadge').textContent = '';
   $('#dlgResult').showModal();
   $('#resSave').focus();
@@ -1036,22 +1051,39 @@ $('#resDiscard').onclick = () => { $('#dlgResult').close(); };
 $('#resPrint').onclick = () => lastResult && printImage(lastResult.comp.toDataURL('image/jpeg', .95));
 $('#resOrig').onclick = () => lastResult && download(lastResult.blob, `snapbooth-${lastResult.meta.no}.jpg`);
 $('#dlgResult').addEventListener('close', () => { if (busy) endSession(); });
-$('#resSave').onclick = async () => {
-  const btn = $('#resSave'); btn.disabled = true; btn.textContent = 'กำลังอัปโหลด…';
-  try {
-    const {comp, meta} = lastResult, n = activeN;
-    // full-quality original goes to Google Drive; a small thumbnail goes to the Sheet for the gallery
-    const st = await staff('save', {n, no:meta.no, name:meta.name, at:meta.time, layout:curCustom() ? 'custom' : S.layout,
-      img:comp.toDataURL('image/jpeg', .9), thumb:scaled(comp, 300, .6)});
-    const gid = st.saved.id;
-    gallery[gid] = {no:meta.no, name:meta.name, at:meta.time, k:st.saved.k, t:scaled(comp, 300, .6)};
-    renderGallery(); loadGallery();
-    toast(`บันทึกแล้ว · คิว ${meta.no} เสร็จเรียบร้อย ✅`);
-    if (S.autoPrint) printImage(comp.toDataURL('image/jpeg', .95));
-    $('#dlgResult').close();
-    openSession(gid);
-  } catch (e) { fail(e); }
-  finally { btn.disabled = false; btn.textContent = '💾 บันทึก & จบคิว'; }
+// saving uploads in the background so the next person can shoot right away
+const uploads = []; let upBusy = false;
+function renderUp(err){
+  const el = $('#upPill'); el.hidden = !uploads.length; el.classList.toggle('err', !!err);
+  if (uploads.length) el.textContent = err ? `⚠️ อัปโหลดไม่สำเร็จ กำลังลองใหม่… (เหลือ ${uploads.length} รูป)` : `⏫ กำลังอัปโหลด ${uploads.length} รูปไป Google Drive…`;
+}
+async function pumpUploads(){
+  if (upBusy) return; upBusy = true;
+  while (uploads.length) {
+    const j = uploads[0];
+    try {
+      const st = await staff('save', j.body);
+      uploads.shift(); renderUp();
+      gallery[st.saved.id] = {no:j.body.no, name:j.body.name, at:j.body.at, k:st.saved.k, t:j.body.thumb};
+      renderGallery();
+      toast(`อัปโหลดเสร็จ · คิว ${j.body.no} ลูกค้าดูรูปได้แล้ว ✅`);
+    } catch (e) {
+      if (e?.auth) { fail(e); break; }
+      j.tries = (j.tries || 0) + 1; renderUp(true); await sleep(Math.min(20000, 2000 * j.tries));
+    }
+  }
+  upBusy = false;
+}
+window.addEventListener('beforeunload', e => { if (uploads.length) { e.preventDefault(); e.returnValue = ''; } });
+$('#resSave').onclick = () => {
+  if (!lastResult) return;
+  const {comp, meta} = lastResult;
+  uploads.push({body:{n:activeN, no:meta.no, name:meta.name, at:meta.time, layout:curCustom() ? 'custom' : S.layout,
+    img:comp.toDataURL('image/jpeg', .9), thumb:scaled(comp, 300, .6)}});
+  renderUp(); pumpUploads();
+  if (S.autoPrint) printImage(comp.toDataURL('image/jpeg', .95));
+  toast(`บันทึกคิว ${meta.no} แล้ว · ถ่ายคนต่อไปได้เลย`);
+  $('#dlgResult').close();
 };
 const callNext = async () => { try { const n = await Q.callNext(); toast(n ? `เรียกคิว ${F.qNo(n.n)} 📣` : 'ไม่มีคิวรออยู่'); } catch (e) { fail(e); } };
 $('#btnNext').onclick = callNext;
